@@ -12,6 +12,7 @@ import { loadAccess } from "../src/config.js";
 import { validateDevice } from "../src/devices.js";
 import { validateControls, validateSettings } from "../src/settings.js";
 import {
+  parseStatus,
   resolvedControlChanges,
   LocalKeyVersionMismatchError,
   type AirConditionerState,
@@ -511,4 +512,53 @@ test("a failed Haismart login preserves an existing session", async (t) => {
     fakeFetch.mock.restore();
     fixture.close();
   }
+});
+
+function decodeClassic(blob: Buffer) {
+  return parseStatus(blob, {
+    id: "classic",
+    name: "Classic",
+    host: "192.168.1.2",
+    deviceId: "test-classic",
+    localKey: "0".repeat(32),
+    localKeyVersion: 1,
+  });
+}
+// Device identifiers removed. Only the envelope type and EPP section are needed.
+function report(hex: string): Buffer {
+  const blob = Buffer.concat([Buffer.alloc(76), Buffer.from(hex, "hex")]);
+  blob.writeUInt32BE(0x2715);
+  return blob;
+}
+const classicOff = report(
+  "00000030ffff2c000000000000066d01050c85000200003f080000002a004b00000b00000000000000000000000000000000ff55",
+);
+const classicOn = report(
+  "0000002fffff2c000000000000066d01050c85000201003f080000002b004b00000b0000000000000000000000000000000001",
+);
+
+test("escaped classic checksum preserves power and temperatures", () => {
+  const state = decodeClassic(classicOff);
+  assert.equal(state?.power, false);
+  assert.equal(state?.currentTemperature, 21);
+  assert.equal(state?.targetTemperature, 21);
+  assert.equal(state?.outdoorTemperature, 11);
+  assert.equal(decodeClassic(classicOn)?.power, true);
+  assert.equal(decodeClassic(classicOn)?.currentTemperature, 21.5);
+});
+
+test("escaped checksum also works with power on", () => {
+  const data = Buffer.from(classicOff);
+  data[97]++;
+  data[104]--;
+  assert.equal(decodeClassic(data)?.power, true);
+});
+
+test("reject unrelated, corrupted and auxiliary reports", () => {
+  for (const index of [3, 79, 80, 82, 90, 97, 126, 127]) {
+    const data = Buffer.from(classicOff);
+    data[index] ^= 1;
+    assert.equal(decodeClassic(data), null);
+  }
+  assert.equal(decodeClassic(report("00000015ffff12000000000000040f5a00000000000000007f")), null);
 });

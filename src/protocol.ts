@@ -276,8 +276,30 @@ function setWord(words: Buffer, word: number, shift: number, width: number, valu
   words.writeUInt16BE((current & ~mask) | ((value << shift) & mask), offset);
 }
 
-function parseStatus(blob: Buffer, device: DeviceConfig): AirConditionerState | null {
-  if (isModel41410(device.uplusId)) return parse41410(blob);
+// A classic report can end in an escaped checksum (FF 55). The EPP
+// length counts FF once, while the outer length includes the escape byte.
+function normalizeClassicStatus(blob: Buffer): Buffer {
+  if (blob.length !== 128 && blob.length !== 126) return blob;
+  if (
+    blob.readUInt32BE(0) !== 0x2715 ||
+    blob.readUInt32BE(76) !== blob.length - 80 ||
+    blob.readUInt16BE(80) !== 0xffff ||
+    blob[82] !== blob.length - 84 ||
+    blob.readUInt16BE(90) !== 0x6d01 ||
+    blob.readUInt16BE(blob.length - 2) !== 0xff55
+  )
+    return blob;
+  let sum = 0;
+  for (const byte of blob.subarray(82, -2)) sum += byte;
+  if ((sum & 0xff) !== 0xff) return blob;
+  const normalized = Buffer.from(blob.subarray(0, -1));
+  normalized.writeUInt32BE(normalized.length - 80, 76);
+  return normalized;
+}
+
+export function parseStatus(raw: Buffer, device: DeviceConfig): AirConditionerState | null {
+  if (isModel41410(device.uplusId)) return parse41410(raw);
+  const blob = normalizeClassicStatus(raw);
   if (blob[2] !== 0x27 || blob[3] !== 0x15) return null;
   if (EXTENDED46_STATUS_LENGTHS.has(blob.length)) return parseExtended46(blob);
   if (blob.length !== 125 && blob.length !== 127) return null;
@@ -539,7 +561,7 @@ function latestState(
 ): { state: AirConditionerState; blob: Buffer } {
   for (const blob of [...blobs].reverse()) {
     const state = parseStatus(blob, device);
-    if (state) return { state, blob };
+    if (state) return { state, blob: normalizeClassicStatus(blob) };
   }
   throw new ProtocolError(
     "AC did not return a supported status report (payload lengths: " +
