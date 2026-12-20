@@ -25,8 +25,8 @@ importers:
         specifier: ^26.6.6
         version: 26.6.6
       prettier:
-        specifier: ^3.9.10
-        version: 3.9.10
+        specifier: ^3.10.3
+        version: 3.10.3
       tsx:
         specifier: ^4.23.15
         version: 4.23.15
@@ -429,8 +429,8 @@ packages:
     resolution: {integrity: sha512-VijLXbi3UACN69I0JVXJsX4tjACjNoQDgv2gTF6sx2wWEi8tkSg2eX8p5gSIFi8z2+DL3oHmY6OyKce38SDolg==}
     engines: {node: ^18 || ^20 || >= 21}
 
-  prettier@3.9.10:
-    resolution: {integrity: sha512-skGHTH1Yb9QvaTC4hWnRTzEYtCpApF0UMBPz+t/0ZPzP8ihefo/btKd+QA7pUE0fEwA1SbS/NmhyEcstdXOIdA==}
+  prettier@3.10.3:
+    resolution: {integrity: sha512-BTnIlluKDaNehpeqxmLdnGWzqQymkp9A7bk0oPcKBeXaTGreVa0Kc/Wmu/T1baKNCbxvDPBVCaRP4ZGCfL16QA==}
     engines: {node: '>=14'}
     hasBin: true
 
@@ -815,7 +815,7 @@ snapshots:
 
   node-addon-api@8.9.2: {}
 
-  prettier@3.9.10: {}
+  prettier@3.10.3: {}
 
   process-nextick-args@2.0.1: {}
 
